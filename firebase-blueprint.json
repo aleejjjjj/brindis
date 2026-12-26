@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "Outing": {
+      "title": "Outing",
+      "description": "A personal social outing memory with friends, drinks logged, rating, anecdote, and optional thumbnail.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short title of the outing (1-120 chars)." },
+        "anecdote": { "type": "string", "description": "Story or memorable anecdote from the outing (0-1500 chars)." },
+        "location": { "type": "string", "description": "Venue, bar, rooftop, or home spot name (0-120 chars)." },
+        "outingDateMillis": { "type": "integer", "description": "Epoch milliseconds representing the outing date." },
+        "year": { "type": "integer", "description": "Calendar year of the outing (2000-2100)." },
+        "month": { "type": "integer", "description": "Calendar month of the outing (1-12)." },
+        "dayOfWeek": { "type": "integer", "description": "ISO day of week (1=Monday .. 7=Sunday)." },
+        "mood": {
+          "type": "string",
+          "enum": ["CHILL", "EPICA", "RISAS", "CELEBRACION", "IMPROVISADA", "TRANQUI"],
+          "description": "Overall vibe tag of the outing."
+        },
+        "rating": { "type": "integer", "description": "User rating of the memory (1-5)." },
+        "favoriteDrinkName": { "type": "string", "description": "Optional name of the standout drink enjoyed (0-80 chars)." },
+        "beerCount": { "type": "integer", "description": "Count of beers enjoyed (0-50)." },
+        "wineCount": { "type": "integer", "description": "Count of wine glasses enjoyed (0-50)." },
+        "cocktailCount": { "type": "integer", "description": "Count of cocktails enjoyed (0-50)." },
+        "spiritCount": { "type": "integer", "description": "Count of spirit drinks enjoyed (0-50)." },
+        "mocktailCount": { "type": "integer", "description": "Count of non-alcoholic drinks/mocktails enjoyed (0-50)." },
+        "otherCount": { "type": "integer", "description": "Count of other drinks enjoyed (0-50)." },
+        "totalDrinks": { "type": "integer", "description": "Sum of all drinks logged for the outing (0-300)." },
+        "friends": { "type": "array", "description": "Up to 20 friend names tagged in the outing." },
+        "coverPhotoBase64": { "type": "string", "description": "Optional compressed JPEG thumbnail encoded as Base64 (<= 140000 chars)." },
+        "photoCount": { "type": "integer", "description": "Number of full photos stored in the photos subcollection (0-3)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp(); immutable on update." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "title", "anecdote", "location", "outingDateMillis",
+        "year", "month", "dayOfWeek", "mood", "rating", "favoriteDrinkName",
+        "beerCount", "wineCount", "cocktailCount", "spiritCount",
+        "mocktailCount", "otherCount", "totalDrinks", "friends",
+        "photoCount", "createdAt", "updatedAt"
+      ]
+    },
+    "OutingPhoto": {
+      "title": "OutingPhoto",
+      "description": "Compressed JPEG photo attached to a personal outing, stored as Base64.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "outingId": { "type": "string", "description": "Parent outing document ID." },
+        "imageBase64": { "type": "string", "description": "Compressed JPEG image encoded as Base64 (1-300000 chars)." },
+        "sortOrder": { "type": "integer", "description": "Display order index (0-5)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp(); immutable on update." }
+      },
+      "required": ["userId", "outingId", "imageBase64", "sortOrder", "createdAt"]
+    },
+    "SharedOuting": {
+      "title": "SharedOuting",
+      "description": "A collaborative social outing shared between friends via invite code, syncing in real time.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator Firebase Auth UID; immutable." },
+        "inviteCode": { "type": "string", "description": "Invite code matching the document ID; immutable." },
+        "memberUids": { "type": "array", "description": "Up to 20 Firebase Auth UIDs of participating friends." },
+        "memberNames": { "type": "object", "description": "Map of member UID to display name (max 20 entries)." },
+        "title": { "type": "string", "description": "Short title of the shared outing (1-120 chars)." },
+        "anecdote": { "type": "string", "description": "Main story or description (0-1500 chars)." },
+        "location": { "type": "string", "description": "Venue or spot name (0-120 chars)." },
+        "outingDateMillis": { "type": "integer", "description": "Epoch milliseconds representing the outing date." },
+        "year": { "type": "integer", "description": "Calendar year of the outing (2000-2100)." },
+        "month": { "type": "integer", "description": "Calendar month of the outing (1-12)." },
+        "dayOfWeek": { "type": "integer", "description": "ISO day of week (1=Monday .. 7=Sunday)." },
+        "mood": {
+          "type": "string",
+          "enum": ["CHILL", "EPICA", "RISAS", "CELEBRACION", "IMPROVISADA", "TRANQUI"],
+          "description": "Overall vibe tag of the outing."
+        },
+        "rating": { "type": "integer", "description": "Rating of the memory (1-5)." },
+        "favoriteDrinkName": { "type": "string", "description": "Optional standout drink name (0-80 chars)." },
+        "beerCount": { "type": "integer", "description": "Count of beers (0-50)." },
+        "wineCount": { "type": "integer", "description": "Count of wine glasses (0-50)." },
+        "cocktailCount": { "type": "integer", "description": "Count of cocktails (0-50)." },
+        "spiritCount": { "type": "integer", "description": "Count of spirit drinks (0-50)." },
+        "mocktailCount": { "type": "integer", "description": "Count of non-alcoholic drinks (0-50)." },
+        "otherCount": { "type": "integer", "description": "Count of other drinks (0-50)." },
+        "totalDrinks": { "type": "integer", "description": "Total drinks logged across the shared outing (0-500)." },
+        "friends": { "type": "array", "description": "Up to 20 friend names tagged in the outing." },
+        "coverPhotoBase64": { "type": "string", "description": "Optional compressed JPEG cover thumbnail encoded as Base64 (<= 140000 chars)." },
+        "photoCount": { "type": "integer", "description": "Number of collaborative photos uploaded (0-30)." },
+        "entryCount": { "type": "integer", "description": "Number of collaborative entries posted (0-200)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp(); immutable." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId", "inviteCode", "memberUids", "memberNames",
+        "title", "anecdote", "location", "outingDateMillis",
+        "year", "month", "dayOfWeek", "mood", "rating", "favoriteDrinkName",
+        "beerCount", "wineCount", "cocktailCount", "spiritCount",
+        "mocktailCount", "otherCount", "totalDrinks", "friends",
+        "photoCount", "entryCount", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedEntry": {
+      "title": "SharedEntry",
+      "description": "A note, anecdote, or drink contribution posted by a member to a shared outing.",
+      "type": "object",
+      "properties": {
+        "sharedId": { "type": "string", "description": "Parent shared outing ID." },
+        "authorUid": { "type": "string", "description": "Author Firebase Auth UID." },
+        "authorName": { "type": "string", "description": "Author display name (1-60 chars)." },
+        "text": { "type": "string", "description": "Note or anecdote text (0-1000 chars)." },
+        "drinkName": { "type": "string", "description": "Optional drink name (0-80 chars)." },
+        "drinksCount": { "type": "integer", "description": "Optional drinks logged with this entry (0-50)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["sharedId", "authorUid", "authorName", "text", "drinkName", "drinksCount", "createdAt"]
+    },
+    "SharedPhoto": {
+      "title": "SharedPhoto",
+      "description": "Compressed JPEG photo uploaded by any member to a shared outing.",
+      "type": "object",
+      "properties": {
+        "sharedId": { "type": "string", "description": "Parent shared outing ID." },
+        "uploaderUid": { "type": "string", "description": "Uploader Firebase Auth UID." },
+        "uploaderName": { "type": "string", "description": "Uploader display name (1-60 chars)." },
+        "imageBase64": { "type": "string", "description": "Compressed JPEG image encoded as Base64 (1-300000 chars)." },
+        "caption": { "type": "string", "description": "Optional photo caption (0-200 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["sharedId", "uploaderUid", "uploaderName", "imageBase64", "caption", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/outings/{outingId}": {
+      "schema": { "$ref": "#/entities/Outing" },
+      "description": "User-isolated personal social outing memories."
+    },
+    "/users/{userId}/outings/{outingId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/OutingPhoto" },
+      "description": "Photos attached to a user's personal outing."
+    },
+    "/sharedOutings/{sharedId}": {
+      "schema": { "$ref": "#/entities/SharedOuting" },
+      "description": "Collaborative outings shared among friends via invite code."
+    },
+    "/sharedOutings/{sharedId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/SharedEntry" },
+      "description": "Collaborative notes, anecdotes, and drink contributions on a shared outing."
+    },
+    "/sharedOutings/{sharedId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/SharedPhoto" },
+      "description": "Collaborative photos uploaded by participating friends."
+    }
+  }
+}

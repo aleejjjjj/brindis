@@ -1,0 +1,352 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCount(value, maxVal) {
+      return value is int && value >= 0 && value <= maxVal;
+    }
+
+    function isValidMood(mood) {
+      return mood in ['CHILL', 'EPICA', 'RISAS', 'CELEBRACION', 'IMPROVISADA', 'TRANQUI'];
+    }
+
+    function isValidOuting(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.anecdote is string && data.anecdote.size() <= 1500 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.outingDateMillis is int && data.outingDateMillis > 0 &&
+        data.year is int && data.year >= 2000 && data.year <= 2100 &&
+        data.month is int && data.month >= 1 && data.month <= 12 &&
+        data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 7 &&
+        data.mood is string && isValidMood(data.mood) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.favoriteDrinkName is string && data.favoriteDrinkName.size() <= 80 &&
+        isValidCount(data.beerCount, 50) &&
+        isValidCount(data.wineCount, 50) &&
+        isValidCount(data.cocktailCount, 50) &&
+        isValidCount(data.spiritCount, 50) &&
+        isValidCount(data.mocktailCount, 50) &&
+        isValidCount(data.otherCount, 50) &&
+        isValidCount(data.totalDrinks, 300) &&
+        data.friends is list && data.friends.size() <= 20 &&
+        (data.friends.size() == 0 || data.friends[0] is string) &&
+        (!('coverPhotoBase64' in data) || data.coverPhotoBase64 == null ||
+          (data.coverPhotoBase64 is string && data.coverPhotoBase64.size() <= 140000)) &&
+        isValidCount(data.photoCount, 3) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOutingPhoto(data, userId, outingId) {
+      return data.userId is string && data.userId == userId &&
+        data.outingId is string && data.outingId == outingId &&
+        data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 300000 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isSharedMember(sharedId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/sharedOutings/$(sharedId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/sharedOutings/$(sharedId)).data.memberUids;
+    }
+
+    function isSharedMemberAfter(sharedId) {
+      return isSignedIn() &&
+        existsAfter(/databases/$(database)/documents/sharedOutings/$(sharedId)) &&
+        request.auth.uid in getAfter(/databases/$(database)/documents/sharedOutings/$(sharedId)).data.memberUids;
+    }
+
+    function isSharedOwner(sharedId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/sharedOutings/$(sharedId)) &&
+        get(/databases/$(database)/documents/sharedOutings/$(sharedId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidSharedOuting(data, sharedId) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.inviteCode is string && data.inviteCode == sharedId &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+        data.memberUids[0] is string &&
+        data.memberNames is map && data.memberNames.size() >= 1 && data.memberNames.size() <= 20 &&
+        data.memberUids.size() == data.memberNames.size() &&
+        data.ownerId in data.memberUids &&
+        data.ownerId in data.memberNames &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.anecdote is string && data.anecdote.size() <= 1500 &&
+        data.location is string && data.location.size() <= 120 &&
+        data.outingDateMillis is int && data.outingDateMillis > 0 &&
+        data.year is int && data.year >= 2000 && data.year <= 2100 &&
+        data.month is int && data.month >= 1 && data.month <= 12 &&
+        data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 7 &&
+        data.mood is string && isValidMood(data.mood) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.favoriteDrinkName is string && data.favoriteDrinkName.size() <= 80 &&
+        isValidCount(data.beerCount, 50) &&
+        isValidCount(data.wineCount, 50) &&
+        isValidCount(data.cocktailCount, 50) &&
+        isValidCount(data.spiritCount, 50) &&
+        isValidCount(data.mocktailCount, 50) &&
+        isValidCount(data.otherCount, 50) &&
+        isValidCount(data.totalDrinks, 500) &&
+        data.friends is list && data.friends.size() <= 20 &&
+        (data.friends.size() == 0 || data.friends[0] is string) &&
+        (!('coverPhotoBase64' in data) || data.coverPhotoBase64 == null ||
+          (data.coverPhotoBase64 is string && data.coverPhotoBase64.size() <= 140000)) &&
+        isValidCount(data.photoCount, 30) &&
+        isValidCount(data.entryCount, 200) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedEntry(data, sharedId) {
+      return data.sharedId is string && data.sharedId == sharedId &&
+        data.authorUid is string && data.authorUid == request.auth.uid &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.text is string && data.text.size() <= 1000 &&
+        data.drinkName is string && data.drinkName.size() <= 80 &&
+        isValidCount(data.drinksCount, 50) &&
+        (data.text.size() > 0 || data.drinkName.size() > 0 || data.drinksCount > 0) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSharedPhoto(data, sharedId) {
+      return data.sharedId is string && data.sharedId == sharedId &&
+        data.uploaderUid is string && data.uploaderUid == request.auth.uid &&
+        data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 60 &&
+        data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 300000 &&
+        data.caption is string && data.caption.size() <= 200 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- User-Scoped Personal Outings ---
+    match /users/{userId}/outings/{outingId} {
+      allow get: if isOwner(userId) && isValidId(outingId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(outingId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'anecdote', 'location', 'outingDateMillis',
+          'year', 'month', 'dayOfWeek', 'mood', 'rating', 'favoriteDrinkName',
+          'beerCount', 'wineCount', 'cocktailCount', 'spiritCount',
+          'mocktailCount', 'otherCount', 'totalDrinks', 'friends',
+          'photoCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'anecdote', 'location', 'outingDateMillis',
+          'year', 'month', 'dayOfWeek', 'mood', 'rating', 'favoriteDrinkName',
+          'beerCount', 'wineCount', 'cocktailCount', 'spiritCount',
+          'mocktailCount', 'otherCount', 'totalDrinks', 'friends',
+          'coverPhotoBase64', 'photoCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOuting(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(outingId) &&
+        isValidOuting(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'anecdote', 'location', 'outingDateMillis',
+          'year', 'month', 'dayOfWeek', 'mood', 'rating', 'favoriteDrinkName',
+          'beerCount', 'wineCount', 'cocktailCount', 'spiritCount',
+          'mocktailCount', 'otherCount', 'totalDrinks', 'friends',
+          'coverPhotoBase64', 'photoCount', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(outingId);
+
+      match /photos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(outingId) && isValidId(photoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(outingId) &&
+          isValidId(photoId) &&
+          incoming().keys().hasAll(['userId', 'outingId', 'imageBase64', 'sortOrder', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'outingId', 'imageBase64', 'sortOrder', 'createdAt']) &&
+          isValidOutingPhoto(incoming(), userId, outingId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(outingId) &&
+          isValidId(photoId) &&
+          isValidOutingPhoto(incoming(), userId, outingId) &&
+          incoming().userId == existing().userId &&
+          incoming().outingId == existing().outingId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['imageBase64', 'sortOrder']);
+
+        allow delete: if isOwner(userId) && isValidId(outingId) && isValidId(photoId);
+      }
+    }
+
+    // --- Collaborative Shared Outings ---
+    match /sharedOutings/{sharedId} {
+      allow get: if isSignedIn() && isValidId(sharedId) && (request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+        isValidId(sharedId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().memberUids.size() == 1 &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().memberNames.size() == 1 &&
+        request.auth.uid in incoming().memberNames &&
+        incoming().memberNames[request.auth.uid] is string &&
+        incoming().memberNames[request.auth.uid].size() >= 1 &&
+        incoming().memberNames[request.auth.uid].size() <= 60 &&
+        incoming().keys().hasAll([
+          'ownerId', 'inviteCode', 'memberUids', 'memberNames',
+          'title', 'anecdote', 'location', 'outingDateMillis',
+          'year', 'month', 'dayOfWeek', 'mood', 'rating', 'favoriteDrinkName',
+          'beerCount', 'wineCount', 'cocktailCount', 'spiritCount',
+          'mocktailCount', 'otherCount', 'totalDrinks', 'friends',
+          'photoCount', 'entryCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'inviteCode', 'memberUids', 'memberNames',
+          'title', 'anecdote', 'location', 'outingDateMillis',
+          'year', 'month', 'dayOfWeek', 'mood', 'rating', 'favoriteDrinkName',
+          'beerCount', 'wineCount', 'cocktailCount', 'spiritCount',
+          'mocktailCount', 'otherCount', 'totalDrinks', 'friends',
+          'coverPhotoBase64', 'photoCount', 'entryCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSharedOuting(incoming(), sharedId);
+
+      allow update: if isSignedIn() &&
+        isValidId(sharedId) &&
+        isValidSharedOuting(incoming(), sharedId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1a: Owner edits outing metadata, drinks, friends, cover, or counters
+          (
+            request.auth.uid == existing().ownerId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'anecdote', 'location', 'outingDateMillis',
+              'year', 'month', 'dayOfWeek', 'mood', 'rating', 'favoriteDrinkName',
+              'beerCount', 'wineCount', 'cocktailCount', 'spiritCount',
+              'mocktailCount', 'otherCount', 'totalDrinks', 'friends',
+              'coverPhotoBase64', 'photoCount', 'entryCount', 'updatedAt'
+            ])
+          ) ||
+          // Action 1b: Non-owner member updates collaborative counters (and sets cover only if empty)
+          (
+            request.auth.uid in existing().memberUids &&
+            request.auth.uid != existing().ownerId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalDrinks', 'coverPhotoBase64', 'photoCount', 'entryCount', 'updatedAt'
+            ]) &&
+            (
+              !('coverPhotoBase64' in incoming().diff(existing()).affectedKeys()) ||
+              !('coverPhotoBase64' in existing()) ||
+              existing().coverPhotoBase64 == null ||
+              existing().coverPhotoBase64 == ''
+            )
+          ) ||
+          // Action 2: Friend joins via exact invite code (can ONLY add self)
+          (
+            !(request.auth.uid in existing().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt']) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().memberUids.size() <= 20 &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid]) &&
+            request.auth.uid in incoming().memberNames &&
+            incoming().memberNames[request.auth.uid] is string &&
+            incoming().memberNames[request.auth.uid].size() >= 1 &&
+            incoming().memberNames[request.auth.uid].size() <= 60
+          ) ||
+          // Action 3: Non-owner member leaves (can ONLY remove self from BOTH memberUids and memberNames)
+          (
+            request.auth.uid in existing().memberUids &&
+            request.auth.uid != existing().ownerId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt']) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            !(request.auth.uid in incoming().memberUids) &&
+            !(request.auth.uid in incoming().memberNames) &&
+            incoming().memberNames.diff(existing().memberNames).affectedKeys().hasOnly([request.auth.uid])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(sharedId) && existing().ownerId == request.auth.uid;
+
+      // Collaborative Notes / Anecdotes / Drinks Wall
+      match /entries/{entryId} {
+        allow get: if isSignedIn() && isValidId(sharedId) && isValidId(entryId) && isSharedMember(sharedId);
+        allow list: if isSignedIn() && isValidId(sharedId) && isSharedMember(sharedId);
+
+        allow create: if isSignedIn() &&
+          isValidId(sharedId) &&
+          isValidId(entryId) &&
+          incoming().keys().hasAll([
+            'sharedId', 'authorUid', 'authorName', 'text', 'drinkName', 'drinksCount', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'sharedId', 'authorUid', 'authorName', 'text', 'drinkName', 'drinksCount', 'createdAt'
+          ]) &&
+          isValidSharedEntry(incoming(), sharedId) &&
+          isSharedMember(sharedId);
+
+        allow delete: if isSignedIn() &&
+          isValidId(sharedId) &&
+          isValidId(entryId) &&
+          (existing().authorUid == request.auth.uid || isSharedOwner(sharedId));
+      }
+
+      // Collaborative Photos Gallery
+      match /photos/{photoId} {
+        allow get: if isSignedIn() && isValidId(sharedId) && isValidId(photoId) && isSharedMember(sharedId);
+        allow list: if isSignedIn() && isValidId(sharedId) && isSharedMember(sharedId);
+
+        allow create: if isSignedIn() &&
+          isValidId(sharedId) &&
+          isValidId(photoId) &&
+          incoming().keys().hasAll([
+            'sharedId', 'uploaderUid', 'uploaderName', 'imageBase64', 'caption', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'sharedId', 'uploaderUid', 'uploaderName', 'imageBase64', 'caption', 'createdAt'
+          ]) &&
+          isValidSharedPhoto(incoming(), sharedId) &&
+          isSharedMemberAfter(sharedId);
+
+        allow delete: if isSignedIn() &&
+          isValidId(sharedId) &&
+          isValidId(photoId) &&
+          (existing().uploaderUid == request.auth.uid || isSharedOwner(sharedId));
+      }
+    }
+  }
+}

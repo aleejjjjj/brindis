@@ -1,0 +1,121 @@
+name: Build & Release APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build APK & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore Firebase config & debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              echo "::error::Falta app/google-services.json. Agrega el secret GOOGLE_SERVICES_JSON en GitHub (Settings -> Secrets and variables -> Actions)."
+              exit 1
+            fi
+          fi
+
+          GENERATED_KEYSTORE="false"
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+            elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+              printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore
+            else
+              echo "No DEBUG_KEYSTORE_BASE64 secret found; generating a debug keystore for this build..."
+              keytool -genkeypair -noprompt \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              GENERATED_KEYSTORE="true"
+            fi
+          fi
+
+          SHA1=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -m1 'SHA1:' | sed 's/.*SHA1:[[:space:]]*//')
+          echo "APK signing SHA-1: $SHA1"
+          {
+            echo "### Firma del APK"
+            echo "- **SHA-1:** \`$SHA1\`"
+            if [ "$GENERATED_KEYSTORE" = "true" ]; then
+              echo "- **Importante:** se generó un \`debug.keystore\` temporal porque no estaba configurado el secret \`DEBUG_KEYSTORE_BASE64\`. Si necesitas iniciar sesión con Google en este APK, agrega este SHA-1 en Firebase Console → Configuración del proyecto → Tu app Android (\`com.aistudio.brindiswrapped.kptvzm\`)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Read app version
+        id: version
+        run: |
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -m1 'versionCode' app/build.gradle.kts | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          echo "name=${VERSION_NAME:-1.0}" >> "$GITHUB_OUTPUT"
+          echo "code=${VERSION_CODE:-1}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Debug APK
+        run: |
+          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --no-daemon
+          else
+            gradle :app:assembleDebug --no-daemon
+          fi
+
+      - name: Package APK with version name
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/Brindis-v${{ steps.version.outputs.name }}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Brindis-v${{ steps.version.outputs.name }}-apk
+          path: dist/Brindis-v${{ steps.version.outputs.name }}.apk
+          if-no-files-found: error
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: Brindis v${{ steps.version.outputs.name }} (build ${{ steps.version.outputs.code }})
+          body: |
+            ### Descargar APK
+            Descarga el archivo **`Brindis-v${{ steps.version.outputs.name }}.apk`** abajo en **Assets** para instalar o actualizar Brindis en tu teléfono Android.
+
+            - Versión: `${{ steps.version.outputs.name }}` (build `${{ steps.version.outputs.code }}`)
+            - Si ya tienes una versión anterior instalada con otra firma, desinstálala antes de instalar este APK.
+          files: dist/Brindis-v${{ steps.version.outputs.name }}.apk
+          make_latest: 'true'

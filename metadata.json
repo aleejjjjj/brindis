@@ -1,0 +1,6 @@
+{
+  "name": "Brindis",
+  "description": "Diario social y resumen anual de tus salidas con amigos, fotos, anécdotas y bebidas favoritas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

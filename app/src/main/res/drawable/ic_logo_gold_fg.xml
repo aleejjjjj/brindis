@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Four-point gold star -->
+    <path
+        android:fillColor="#F4C95D"
+        android:pathData="M54,24 L61,47 L84,54 L61,61 L54,84 L47,61 L24,54 L47,47 Z" />
+    <!-- Inner champagne sparkle -->
+    <path
+        android:fillColor="#FFF5D6"
+        android:pathData="M54,37 L57,51 L71,54 L57,57 L54,71 L51,57 L37,54 L51,51 Z" />
+    <!-- Side twinkle -->
+    <path
+        android:fillColor="#FFE082"
+        android:pathData="M73,31 L74.5,35.5 L79,37 L74.5,38.5 L73,43 L71.5,38.5 L67,37 L71.5,35.5 Z" />
+</vector>
